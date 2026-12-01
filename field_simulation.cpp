@@ -17,7 +17,6 @@ int	g_curr_year;		    // 2026 - 2031
 int	g_curr_month;		    // 0 - 11
 double	g_curr_num_rabbits;		// number of rabbits in the current population
 double g_curr_wolves;          // number of wolves in the current population
-double g_devoured_rabbits;      // number of rabbits eaten. 
 
 float g_curr_precip;		// inches of rain per month
 float g_curr_temp;		// temperature this month
@@ -47,12 +46,12 @@ const float MIDTEMP = 60.0;
 const float MIDPRECIP = 14.0;
 
 /************ FUNCTION PROTOTYPES ********** */
-double Rabbits();
+double Rabbits(double devoured_rabbits);
 float RyeGrass();
 void Watcher(std::mt19937& rng);
 float Sqr(float);
 void CalcWeather(std::mt19937& rng);
-double Wolves();
+double Wolves(double devoured_rabbits);
 double DevourRabbits();
 
 
@@ -65,8 +64,6 @@ int main(int argc, char* argv[]) {
 	g_curr_num_rabbits = 100;
     g_curr_wolves = 13;
 	g_curr_height = 300.0;
-    g_devoured_rabbits = 0.0;
-    g_devoured_rabbits = DevourRabbits();
     bool error = false;
 
     // initialize with seed (random or from commandline)
@@ -113,18 +110,18 @@ int main(int argc, char* argv[]) {
             double next_num_rabbits = g_curr_num_rabbits;			
             float next_height = g_curr_height;			
             double next_num_wolves = g_curr_wolves;        
-            double next_num_eaten_rabbits = g_devoured_rabbits;
 
             // Read State
             if (id == 0) {
-                next_num_eaten_rabbits = DevourRabbits();
-                next_num_rabbits = Rabbits();
+                double devoured_rabbits = DevourRabbits();
+                next_num_rabbits = Rabbits(devoured_rabbits);
             }
             if (id == 1) {
                 next_height = RyeGrass();
             }
             if (id == 2) {
-                next_num_wolves = Wolves();
+                double devoured_rabbits = DevourRabbits();
+                next_num_wolves = Wolves(devoured_rabbits);
             }
 
             #pragma omp barrier                      // all reads done
@@ -132,7 +129,6 @@ int main(int argc, char* argv[]) {
             // Write State 
             if (id == 0) {
                 g_curr_num_rabbits = next_num_rabbits;
-                g_devoured_rabbits = next_num_eaten_rabbits;   
             }
             if (id == 1) {
                 g_curr_height = next_height;
@@ -201,11 +197,11 @@ void Watcher(std::mt19937& rng) {
 
 }
 
-double Wolves() {
+double Wolves(double devoured_rabbits) {
     double next_num_wolves = g_curr_wolves;
 
      // Wolves = current wolves + conversion rate * eaten rabbits - death rate * wolves (gain from what they eat and lose a fraction each month)
-    next_num_wolves = next_num_wolves + (WOLF_CONVERT_RATE * g_devoured_rabbits) - (WOLF_DEATH_RATE * next_num_wolves);
+    next_num_wolves = next_num_wolves + (WOLF_CONVERT_RATE * devoured_rabbits) - (WOLF_DEATH_RATE * next_num_wolves);
 
     if (next_num_wolves < 0) {
         next_num_wolves = 0;
@@ -221,13 +217,13 @@ double DevourRabbits() {
     return fmin(g_curr_num_rabbits, g_curr_wolves * kills_per_wolf);
 }
 
-double Rabbits() {		
+double Rabbits(double devoured_rabbits) {		
 
     double next_num_rabbits = g_curr_num_rabbits;			// carries next num of rabbits in a local variable
     double carrying_capacity = (double)(g_curr_height);		// Carrying Capacity of the rabbits is the number of inches of height of the rye grass
 
     // rabbits logistic growth algorithm
-    next_num_rabbits = next_num_rabbits + (RABBIT_GROWTH_RATE * next_num_rabbits * (1 - (next_num_rabbits / carrying_capacity)) - g_devoured_rabbits);
+    next_num_rabbits = next_num_rabbits + (RABBIT_GROWTH_RATE * next_num_rabbits * (1 - (next_num_rabbits / carrying_capacity)) - devoured_rabbits);
 
     if (next_num_rabbits < 0) {
         next_num_rabbits = 0;

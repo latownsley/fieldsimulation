@@ -72,7 +72,7 @@ def compile_and_compare(cpp_file):
     print('\n--- Output 2 ---')
     print(out2)
     sys.exit(1)
-  if out1 != out3 != out2:
+  if out1 != out3 and out3 != out2:
     print('Output 3 is DIFFERENT (as expected.)')
   else:
       print('Output 3 is the same.')
